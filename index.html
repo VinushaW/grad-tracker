@@ -47,12 +47,41 @@ header .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);c
   <div class="seg" id="who"></div>
   <button class="btn" data-act="today">Go to today</button>
   <button class="btn" data-act="settings">Settings and end date</button>
-  <button class="btn" id="auth" hidden>Sign in</button>
-  <button class="btn" id="vf" hidden>I verified my email</button>
-  <button class="btn" id="vr" hidden>Send the email again</button>
+  <button class="btn" id="auth" hidden>Sign out</button>
   <span id="status">Connecting…</span>
  </div>
 </div></header>
+
+<style>
+body.locked header .bar2,body.locked main,body.locked #count,body.locked #sub{display:none}
+#gate{max-width:460px;margin:40px auto;padding:0 16px}
+#gate .card{padding:22px}
+#gate h2{font-size:28px;margin-bottom:6px}
+#gate p{margin:0 0 12px}
+#gate form{display:grid;gap:12px}
+#gate .acts{justify-content:flex-start}
+#gate .link{border:0;background:none;color:var(--p0);text-decoration:underline;padding:8px 0;min-height:auto}
+</style>
+<section id="gate" hidden>
+ <div class="card" id="gwait"><p>Checking sign-in…</p></div>
+ <div class="card" id="gform" hidden><form id="sif">
+  <h2>Sign in</h2>
+  <p class="hint">Use your school email. Only the two emails allowed in Firebase can open the plan. The first time, type your email and a new password, then click "Create account".</p>
+  <div class="f"><label for="siem">School email</label><input type="text" id="siem" inputmode="email" autocomplete="username" placeholder="name@ksu.edu"></div>
+  <div class="f"><label for="sipw">Password (at least 6 characters)</label><input type="password" id="sipw" autocomplete="current-password"></div>
+  <p class="hint" id="simsg" role="status"></p>
+  <div class="acts"><button class="btn pri">Sign in</button><button type="button" class="btn" id="sinew">Create account</button></div>
+  <div><button type="button" class="link" id="sifg">Forgot password?</button></div>
+ </form></div>
+ <div class="card" id="gver" hidden>
+  <h2>Check your email</h2>
+  <p>We sent a verification link to <b id="gem"></b>. Open the email and click the link. If you do not see it, check the Junk folder and the Microsoft quarantine.</p>
+  <p>After you click the link, come back here and click "I verified my email".</p>
+  <p class="hint" id="gmsg" role="status"></p>
+  <div class="acts"><button type="button" class="btn pri" id="vf">I verified my email</button><button type="button" class="btn" id="vr">Send the email again</button></div>
+  <div><button type="button" class="link" id="gout">Use a different email</button></div>
+ </div>
+</section>
 
 <style>
 section{margin:18px 0}
@@ -225,15 +254,6 @@ dialog h3{font-size:22px}
  <p class="hint">If your committee suggests a different date, change the end date here. Your aims, goals and tasks stay where they are, and the timeline grows or shrinks to the new date. Both of you see the change.</p>
  <div class="f"><label>Backup</label><div class="qs"><button type="button" id="bdl">Download a backup file</button><label class="btn" style="font-size:13px;min-height:34px;padding:5px 11px;border-radius:999px;cursor:pointer">Restore from a backup<input type="file" id="bup" accept=".json,application/json" hidden></label></div></div>
  <div class="acts"><button type="button" class="btn" id="scan">Cancel</button><button class="btn pri">Save</button></div>
-</form></dialog>
-<dialog id="si"><form id="sif">
- <h3>Sign in</h3>
- <p class="hint">Use your school email. Only the two emails listed in your Firebase rules can open the plan. The first time, type your email and a new password, then click "Create account".</p>
- <div class="f"><label for="siem">School email</label><input type="text" id="siem" inputmode="email" autocomplete="username" placeholder="name@ksu.edu"></div>
- <div class="f"><label for="sipw">Password (at least 6 characters)</label><input type="password" id="sipw" autocomplete="current-password"></div>
- <p class="hint" id="simsg" role="status"></p>
- <div class="acts"><button type="button" class="btn" id="sifg" style="margin-right:auto">Forgot password?</button><button type="button" class="btn" id="sinew">Create account</button><button class="btn pri">Sign in</button></div>
- <div class="acts"><button type="button" class="btn" id="sicl">Close</button></div>
 </form></dialog>
 <div id="toast" hidden></div>
 
@@ -592,24 +612,25 @@ function subscribe(okMsg){
  if(!cfg||!window.firebase||/^PASTE/.test(cfg.apiKey||'')){db=localDB();subscribe('Test mode: saved only in this browser. Add your Firebase settings to share the plan.');return}
  firebase.initializeApp(cfg);
  const auth=firebase.auth(),fs=firebase.firestore(),ab=$('#auth');
- const si=$('#si'),vf=$('#vf'),vr=$('#vr'),msg=t=>$('#simsg').textContent=t;
+ const msg=t=>$('#simsg').textContent=t,gmsg=t=>$('#gmsg').textContent=t;
  const em=()=>$('#siem').value.trim().toLowerCase(),pw=()=>$('#sipw').value;
  const errText=e=>({'auth/invalid-credential':'The email or password is not correct.','auth/wrong-password':'The email or password is not correct.','auth/user-not-found':'The email or password is not correct.','auth/invalid-login-credentials':'The email or password is not correct.','auth/email-already-in-use':'An account with this email already exists. Use "Sign in", or "Forgot password?".','auth/invalid-email':'Please type a full email address, for example name@ksu.edu.','auth/weak-password':'Choose a password with at least 6 characters.','auth/too-many-requests':'Too many tries. Please wait a few minutes and try again.','auth/operation-not-allowed':'Email and password sign-in is not turned on in Firebase yet (README Part A, step 5).'}[e.code]||e.message);
- ab.hidden=false;
- ab.onclick=()=>{if(auth.currentUser){auth.signOut();return}msg('');si.showModal();$('#siem').focus()};
- $('#sicl').onclick=()=>si.close();
- $('#sif').addEventListener('submit',e=>{e.preventDefault();msg('Signing in…');auth.signInWithEmailAndPassword(em(),pw()).then(()=>si.close()).catch(err=>msg(errText(err)))});
- $('#sinew').onclick=()=>{if(!em()){msg('Type your email first.');return}if(pw().length<6){msg('Choose a password with at least 6 characters.');return}msg('Creating your account…');auth.createUserWithEmailAndPassword(em(),pw()).then(c=>c.user.sendEmailVerification()).then(()=>si.close()).catch(err=>msg(errText(err)))};
+ const view=v=>{document.body.classList.toggle('locked',v!=='app');$('#gate').hidden=v==='app';$('#gwait').hidden=v!=='wait';$('#gform').hidden=v!=='form';$('#gver').hidden=v!=='ver';ab.hidden=v!=='app'};
+ view('wait');
+ ab.onclick=()=>auth.signOut();
+ $('#gout').onclick=()=>auth.signOut();
+ $('#sif').addEventListener('submit',e=>{e.preventDefault();if(!em()||!pw()){msg('Type your email and password.');return}msg('Signing in…');auth.signInWithEmailAndPassword(em(),pw()).then(()=>msg('')).catch(err=>msg(errText(err)))});
+ $('#sinew').onclick=()=>{if(!em()){msg('Type your email first.');return}if(pw().length<6){msg('Choose a password with at least 6 characters.');return}msg('Creating your account…');auth.createUserWithEmailAndPassword(em(),pw()).then(c=>c.user.sendEmailVerification()).then(()=>msg('')).catch(err=>msg(errText(err)))};
  $('#sifg').onclick=()=>{if(!em()){msg('Type your email first, then click "Forgot password?" again.');return}auth.sendPasswordResetEmail(em()).then(()=>msg('A password reset email is on its way. Check your inbox and your junk or quarantine folder.')).catch(err=>msg(errText(err)))};
  let un=[];
- const start=u=>{vf.hidden=vr.hidden=true;db=fs;status('Connecting…');un=subscribe('Signed in as '+u.email+'. Saved and shared.')};
- vf.onclick=async()=>{const u=auth.currentUser;if(!u)return;await u.reload();if(u.emailVerified){await u.getIdToken(true);start(u)}else status('Your email is not verified yet. Open the link in the email first, then click "I verified my email".')};
- vr.onclick=()=>auth.currentUser?.sendEmailVerification().then(()=>toast('Verification email sent again. Check your junk or quarantine folder too.')).catch(err=>status(errText(err)));
+ const start=u=>{view('app');db=fs;status('Connecting…');un=subscribe('Signed in as '+u.email+'. Saved and shared.')};
+ $('#vf').onclick=async()=>{const u=auth.currentUser;if(!u)return;gmsg('Checking…');await u.reload();if(u.emailVerified){await u.getIdToken(true);gmsg('');start(u)}else gmsg('Your email is not verified yet. Please click the link in the email first.')};
+ $('#vr').onclick=()=>auth.currentUser?.sendEmailVerification().then(()=>gmsg('Sent again. Check your inbox, Junk folder and quarantine.')).catch(err=>gmsg(errText(err)));
  auth.onAuthStateChanged(u=>{
   un.forEach(f=>f());un=[];
-  if(!u){db=null;items=[];reviews={};vf.hidden=vr.hidden=true;ab.textContent='Sign in';status('Sign in with your school email to open your shared plan.');render();return}
-  ab.textContent='Sign out';
-  if(!u.emailVerified){db=null;items=[];reviews={};vf.hidden=vr.hidden=false;status('Almost done: open the verification link we emailed to '+u.email+'. Then click "I verified my email".');render();return}
+  db=null;items=[];reviews={};
+  if(!u){$('#sipw').value='';msg('');view('form');return}
+  if(!u.emailVerified){$('#gem').textContent=u.email;gmsg('');view('ver');return}
   start(u);
  });
 })();
