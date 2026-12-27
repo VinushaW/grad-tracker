@@ -112,7 +112,43 @@ body.locked header .bar2,body.locked main,body.locked #count,body.locked #sub,bo
 section{margin:18px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .ov h2{font-size:22px}.ov p{margin:2px 0 12px;color:var(--mut);font-size:14px}
-.gantt{position:relative;min-width:560px}
+.gantt{position:relative;--lw:52%}
+.ghead,.nr{display:grid;grid-template-columns:var(--lw) minmax(0,1fr);align-items:center}
+.gover{position:absolute;top:0;bottom:0;left:var(--lw);right:0;pointer-events:none;z-index:1}
+.pname{font:600 18px "Source Serif 4",Georgia,serif;color:var(--pc);padding:14px 0 4px}
+.nr{border-top:1px solid var(--line);min-height:36px}
+.nl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;padding:5px 10px 5px 0;font-size:13.5px}
+.nr.d1 .nl{padding-left:22px}.nr.d2 .nl{padding-left:58px;font-size:13px}
+.nr.d0{background:color-mix(in srgb,var(--pc) 9%,transparent)}
+.nr.d0 .ti{font-weight:600}
+.nl .cr{border:0;background:none;padding:0;width:20px;height:24px;color:var(--mut)}
+.nl .cr.o{transform:rotate(90deg)}
+.nl .cr.x{visibility:hidden}
+.nl input{width:16px;height:16px;margin:0;accent-color:var(--pc);flex:none}
+.nl .ti{border:0;background:none;padding:2px 0;text-align:left;flex:1 1 130px;overflow-wrap:anywhere}
+.nl .ti b{color:var(--pc);font-weight:600}
+.nr.dn .ti{text-decoration:line-through;color:var(--mut)}
+.nl .stat{font-size:12px;white-space:nowrap}
+.bd{font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap;background:var(--line)}
+.bd.late{background:color-mix(in srgb,var(--miss) 16%,var(--card));color:var(--miss)}
+.bd.miss{background:var(--hi);color:var(--ink)}
+.bd.nowb{background:color-mix(in srgb,var(--pc) 18%,var(--card));color:var(--pc)}
+.nl .go,.nl select{order:2}
+.nl .go{border:1px solid var(--line);background:var(--card);border-radius:7px;font-size:12px;padding:3px 8px;min-height:28px}
+.nl select{border:1px solid var(--line);background:var(--card);border-radius:7px;font-size:12px;padding:4px;max-width:170px;min-height:28px}
+.tk{position:relative;height:28px}
+.tk .nb{position:absolute;top:7px;height:14px;border:0;padding:0;border-radius:7px;background:color-mix(in srgb,var(--pc) 24%,var(--card));overflow:hidden}
+.nr.d1 .nb{top:9px;height:10px}
+.tk .nb i{display:block;height:100%;background:var(--pc)}
+.tk .nb.late{outline:1.5px dashed var(--miss);outline-offset:1px}
+.tk .dt{position:absolute;top:9px;width:10px;height:10px;margin-left:-5px;border-radius:50%;border:2px solid var(--pc);background:var(--card);z-index:2}
+.tk .dt.dn{background:var(--pc)}.tk .dt.late{border-color:var(--miss)}.tk .dt.blk{border-style:dashed;border-color:var(--mut)}
+.tf{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.tf button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 13px;font-size:13px;min-height:36px}
+.tf button[aria-pressed=true]{background:var(--pen);border-color:var(--pen);color:#fff}
+.unl{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-size:13.5px;font-weight:600}
+.unl .cr{border:0;background:none;width:20px;color:var(--mut)}.unl .cr.o{transform:rotate(90deg)}
+@media(max-width:700px){.gantt{--lw:100%}.tk,.gover,.ghead{display:none}.nr.d1 .nl{padding-left:12px}.nr.d2 .nl{padding-left:34px}}
 .ticks{position:relative;height:24px;border-bottom:1px solid var(--line)}
 .ticks button{position:absolute;top:0;border:0;background:none;font-size:12px;font-weight:600;color:var(--mut);padding:2px 4px;border-left:1px solid var(--line);height:24px;white-space:nowrap}
 .lane{position:relative;border-bottom:1px dashed var(--line);padding:6px 0}
@@ -193,9 +229,10 @@ details.w.cur{background:var(--wip);box-shadow:inset 0 0 0 2px var(--wipb);borde
  <div class="mid">
  <div id="quote"></div>
  <div class="card" id="wip"></div>
- <div class="card ov"><h2>The whole timeline</h2><p>Aims are the thick bars and goals are the thin bars. Click a month name to open it, or click any bar to edit it.</p>
-  <div class="scroll"><div class="gantt" id="gantt"></div></div>
-  <div class="legend"><span>Yellow line: today</span><span>Red line: tracking end date</span><span>Small ticks: Fridays (check-in days)</span></div>
+ <div class="card ov"><h2>The whole timeline</h2><p>Goals sit inside aims, and tasks sit inside goals. Use the arrows to open them, and click a title to edit it.</p>
+  <div class="tf" id="tf" role="group" aria-label="Show"></div>
+  <div class="gantt" id="gantt"></div>
+  <div class="legend"><span>Yellow line: today</span><span>Red line: tracking end date</span><span>Small ticks: Fridays (check-in days)</span><span>Circles: tasks (filled when done)</span></div>
  </div>
 
 <style>
@@ -568,21 +605,61 @@ function renderHead(){
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
 }
 
+let tf='all';const tOpen=new Map();
+const endOf=i=>i.end||i.start,cl=x=>x==='now'?'':x;
+const stOf=i=>i.done?'dn':i.closed?'closed':i.blocked?'blk':endOf(i)<today?'late':i.start<=today?'now':'next';
+/* tree: aims hold goals, goals hold tasks; anything without a parent is listed as not linked */
+function treeOf(p){
+ const m=items.filter(i=>i.person===p).sort(byStart),K=k=>m.filter(i=>i.kind===k),aims=K('aim'),goals=K('goal'),tasks=K('task');
+ const aid=new Set(aims.map(a=>a.id)),gid=new Set(goals.map(g=>g.id));
+ return{aims,goals,tasks,gOf:a=>goals.filter(g=>g.parent===a.id),tOf:g=>tasks.filter(t=>t.parent===g.id),ug:goals.filter(g=>!aid.has(g.parent)),ut:tasks.filter(t=>!gid.has(t.parent))};
+}
+const missOf=(T,i)=>!i.done&&(i.kind==='aim'?!T.gOf(i).length:i.kind==='goal'?!T.tOf(i).length:false);
+const inTf=(T,i,f=tf)=>{const x=stOf(i);return f==='all'||(f==='todo'?x==='now'||x==='next':f==='miss'?missOf(T,i):x==='late'||x==='blk')};
+const fits=(T,i)=>(i.kind==='goal'?T.aims:T.goals).filter(o=>overlaps(o,i.start,endOf(i)));
 function renderGantt(L){
- const s=S.start,e=S.end,tot=diff(e,s)+1;
- const pct=d=>Math.max(0,Math.min(100,diff(d,s)/tot*100));
- let h='<div class="ticks">'+monthsList().map(ym=>{const a=ym+'-01'<s?s:ym+'-01';return `<button data-act="jump" data-ym="${ym}" style="left:${pct(a)}%">${MS[+ym.slice(5)-1]} ${ym.slice(0,4)}</button>`}).join('')+'</div>';
- for(const p of people()){
-  const mine=items.filter(i=>i.person===p&&overlaps(i,s,e));
-  const A=pack(mine.filter(i=>i.kind==='aim').sort(byStart),s,e),G=pack(mine.filter(i=>i.kind==='goal').sort(byStart),s,e);
-  const ar=Math.max(1,...A.map(o=>o.r+1)),gr=G.length?Math.max(...G.map(o=>o.r+1)):0;
-  const bar=(o,top,k)=>`<button class="gb ${k}${o.x.done?' done':''}" data-act="edit" data-id="${esc(o.x.id)}" style="top:${top}px;left:${pct(o.a)}%;width:max(${(diff(o.b,o.a)+1)/tot*100}%,6px)" title="${esc(L[o.x.id]+': '+o.x.title)}">${esc(L[o.x.id]+' · '+o.x.title)}</button>`;
-  h+=`<div class="lane p${p}"><div class="nm">${esc(nm(p))}</div><div class="rows" style="height:${ar*24+gr*17+2}px">`+A.map(o=>bar(o,o.r*24,'aim')).join('')+G.map(o=>bar(o,ar*24+o.r*17,'goal')).join('')+(A.length||G.length?'':`<span class="empty" style="font-size:12px">No aims or goals yet. Open a month below and use “+ Aim”.</span>`)+'</div></div>';
+ const s=S.start,e=S.end,tot=diff(e,s)+1,pct=d=>Math.max(0,Math.min(100,diff(d,s)/tot*100));
+ const Ts=people().map(p=>[p,treeOf(p)]),n=f=>Ts.reduce((a,[,T])=>a+[...T.aims,...T.goals,...T.tasks].filter(i=>inTf(T,i,f)).length,0);
+ $('#tf').innerHTML=[['all','Everything'],['todo','To do'],['miss','Missing steps'],['late','Finish or postpone']].map(([k,t])=>`<button data-act="tf" data-f="${k}" aria-pressed="${tf===k}">${t}${k==='all'?'':' ('+n(k)+')'}</button>`).join('');
+ let h='<div class="ghead"><span></span><div class="ticks">'+monthsList().map(ym=>{const a=ym+'-01'<s?s:ym+'-01';return `<button data-act="jump" data-ym="${ym}" style="left:${pct(a)}%">${MS[+ym.slice(5)-1]}</button>`}).join('')+'</div></div>';
+ for(const[p,T]of Ts){
+  const bar=(i,ds)=>{const x=stOf(i),a=i.start,b=endOf(i),k=cnt(ds),w=i.done?100:pc(k);return b<s||a>e?'':`<button class="nb ${cl(x)}" data-act="edit" data-id="${esc(i.id)}" tabindex="-1" aria-hidden="true" title="${esc(short(a)+' – '+short(b))}" style="left:${pct(a)}%;width:max(${(diff(b>e?e:b,a<s?s:a)+1)/tot*100}%,8px)"><i style="width:${w}%"></i></button>`};
+  const dot=t=>t.start<s||t.start>e?'':`<span class="dt ${cl(stOf(t))}" style="left:${pct(t.start)+50/tot}%" title="${esc(t.title+', '+short(t.start))}"></span>`;
+  const row=(i,d,kids,track,unl)=>{
+   const x=stOf(i),key='t:'+i.id,op=isOp(i),miss=missOf(T,i),lb=(i.blocks||[]).at(-1);
+   const c=i.kind==='aim'?cnt(T.gOf(i)):i.kind==='goal'?cnt(T.tOf(i)):null;
+   const badge=x==='late'?'<span class="bd late">Late</span>':x==='blk'?'<span class="bd late">Could not be done</span>':x==='closed'?`<span class="bd">${esc(decText(lb||{}))}</span>`:x==='now'?'<span class="bd nowb">Now</span>':'';
+   const opts=unl?(()=>{const f=fits(T,i),o=(i.kind==='goal'?T.aims:T.goals).filter(q=>!f.includes(q));return [...f,...o]})():[];
+   return `<div class="nr d${d} p${p} ${cl(x)}"><div class="nl"><button class="cr${op?' o':''}${kids?'':' x'}" data-act="tog" data-k="${esc(key)}" data-v="${op?0:1}" aria-expanded="${op}" aria-label="${op?'Close':'Open'} ${esc(i.title)}">▸</button>${x==='blk'||x==='closed'?'':`<input type="checkbox" data-done="${esc(i.id)}" ${i.done?'checked':''} aria-label="Done: ${esc(i.title)}">`}<button class="ti" data-act="edit" data-id="${esc(i.id)}">${i.kind==='task'?'':`<b>${esc(L[i.id])}${i.kind==='goal'?' ('+MS[+i.start.slice(5,7)-1]+')':''}</b> `}${esc(i.title)}</button>`
+    +`<span class="stat">${i.kind==='task'?short(i.start):(c.n?`${c.d} of ${c.n} ${i.kind==='aim'?'goals':'tasks'} · `:'')+'until '+short(endOf(i))}</span>${badge}${miss?`<span class="bd miss">${i.kind==='aim'?'No goals yet':'No tasks yet'}</span>`:''}`
+    +(x==='late'||x==='blk'?`<button class="go" data-act="post" data-id="${esc(i.id)}">Postpone</button>`:'')
+    +(i.kind!=='task'&&!i.done?`<button class="go" data-act="child" data-id="${esc(i.id)}">+ ${i.kind==='aim'?'Goal':'Task'}</button>`:'')
+    +(opts.length?`<select data-lk="${esc(i.id)}" aria-label="Put ${esc(i.title)} in"><option value="">Put in ${i.kind==='goal'?'an aim':'a goal'}…</option>${opts.map(o=>`<option value="${esc(o.id)}">${esc(L[o.id]+' · '+o.title)}</option>`).join('')}</select>`:'')
+    +`</div><div class="tk">${track}</div></div>`};
+  const isOp=i=>{if(tf!=='all')return true;const v=tOpen.get('t:'+i.id);if(v!=null)return v;return i.kind==='aim'?!i.done:!i.done&&(stOf(i)==='late'||overlaps(i,add(today,-dow(today)),add(today,6-dow(today)))||T.tOf(i).some(t=>['late','blk'].includes(stOf(t))))};
+  const tRow=(t,u)=>inTf(T,t)?row(t,2,false,dot(t),u):'';
+  const gRow=(g,u)=>{const ts=T.tOf(g),k=ts.map(t=>tRow(t)).join('');return inTf(T,g)||k?row(g,1,!!ts.length,bar(g,ts)+ts.map(dot).join(''),u)+(isOp(g)?k:''):''};
+  const aRow=a=>{const gs=T.gOf(a),k=gs.map(g=>gRow(g)).join('');return inTf(T,a)||k?row(a,0,!!gs.length,bar(a,gs))+(isOp(a)?k:''):''};
+  const sec=(k,ls,rows,what)=>{if(!ls.length||!rows)return '';const key='u:'+k+p,op=tf!=='all'||(tOpen.get(key)??(k==='g'||ls.length<=5)),au=ls.filter(i=>fits(T,i).length===1).length;return `<div class="unl"><button class="cr${op?' o':''}" data-act="tog" data-k="${key}" data-v="${op?0:1}" aria-expanded="${op}" aria-label="${op?'Close':'Open'} this list">▸</button>${what}${tf==='all'?' ('+ls.length+')':''}${au?`<button class="btn" style="font-size:13px;min-height:32px;padding:4px 10px" data-act="autolink" data-p="${p}" data-k="${k}">Link ${au} by date</button>`:''}</div>${op?rows:''}`};
+  const body=T.aims.map(aRow).join('')+sec('g',T.ug,T.ug.map(g=>gRow(g,true)).join(''),'Goals that are not in an aim')+sec('t',T.ut,T.ut.map(t=>tRow(t,true)).join(''),'Tasks that are not in a goal');
+  h+=`<div class="p${p}"><div class="pname">${esc(nm(p))}</div>${body||`<p class="empty" style="margin:4px 0 10px">${tf==='all'?'No aims, goals or tasks yet. Open a month below and use “+ Aim”.':tf==='miss'?'No missing steps. Every open aim has a goal, and every open goal has a task.':tf==='late'?'Nothing is late.':'Nothing to do here.'}</p>`}</div>`;
  }
- h+=fridays().map(f=>`<i class="fri" style="left:${pct(f)}%"></i>`).join('');
- if(today>=s&&today<=e)h+=`<div class="vline" style="left:${pct(today)}%"><span>Today</span></div>`;
- h+=`<div class="vline end" style="left:calc(${pct(e)}% + ${100/tot}% - 2px)"><span style="left:auto;right:3px">End ${short(e)}</span></div>`;
- $('#gantt').innerHTML=h;
+ let o=fridays().map(f=>`<i class="fri" style="left:${pct(f)}%"></i>`).join('');
+ if(today>=s&&today<=e)o+=`<div class="vline" style="left:${pct(today)+50/tot}%"></div>`;
+ o+='<div class="vline end" style="left:calc(100% - 2px)"></div>';
+ $('#gantt').innerHTML=h+`<div class="gover">${o}</div>`;
+}
+/* postpone: a task goes to next week, a goal moves by whole weeks, an aim gets a later end date */
+function postpone(it){
+ const sun=add(today,-dow(today)),sat=add(sun,6),u={...it,moved:(it.moved||0)+1,updated:Date.now()};let to;
+ if(it.kind==='task'){to=add(sun,7+dow(it.start));if(to<=it.start)to=add(it.start,7);u.start=u.end=to;if(it.blocked){u.blocked=false;u.blocks=setLast(it,{decision:'move',decided:today,to})}}
+ else{let k=7;while(add(endOf(it),k)<=sat)k+=7;to=u.end=add(endOf(it),k);if(it.kind==='goal')u.start=add(it.start,k)}
+ put(u);toast(it.kind==='task'?'Moved to '+short(to)+'.':it.kind==='goal'?'Moved to '+short(u.start)+' – '+short(to)+'.':'The aim now ends on '+short(to)+'.',()=>put(it));
+}
+function autolink(p,k){
+ const T=treeOf(p),ls=(k==='g'?T.ug:T.ut).filter(i=>fits(T,i).length===1);
+ ls.forEach(i=>put({...i,parent:fits(T,i)[0].id,updated:Date.now()}));
+ toast('Linked '+pl(ls.length,k==='g'?'goal':'task')+'.',()=>ls.forEach(put));
 }
 
 function taskHTML(t,L){
@@ -881,8 +958,8 @@ function setupEd(){
  $('#lpar').parentElement.hidden=!pk;
  if(pk){
   $('#lpar').textContent=k==='goal'?'Part of which aim (optional)':'Part of which goal (optional)';
-  const opts=items.filter(i=>i.kind===pk&&i.person===p&&(!s||overlaps(i,s,e))).sort(byStart);
   const keep=$('#epar').value||cur?.parent||'';
+  const opts=items.filter(i=>i.kind===pk&&i.person===p&&(!s||i.id===keep||overlaps(i,s,e))).sort(byStart);
   $('#epar').innerHTML='<option value="">None</option>'+opts.map(o=>`<option value="${esc(o.id)}"${o.id===keep?' selected':''}>${esc(L[o.id]+' · '+o.title)} (${short(o.start)} – ${short(o.end)})</option>`).join('');
  }
  $('#ehint').textContent=k==='aim'?'Aims are numbered 1, 2, 3 in date order. They can span one or more months.':k==='goal'?'Goals are lettered A, B, C. The letters start again at A each month, based on the start date.':'Tasks are numbered 1, 2, 3 within each day.';
@@ -897,7 +974,7 @@ function openEd(it,pre={}){
  $('#etitle').value=v.title;$('#estart').value=v.start;$('#eend').value=v.end||v.start;$('#enote').value=v.notes||'';$('#edone').checked=!!v.done;$('#erep').value='';$('#ewk').checked=false;
  $('#epar').innerHTML='';cur=it||null;if(it)$('#epar').dataset.keep=it.parent||'';
  $('#edel').hidden=!it;$('#wblk').hidden=!it||it.kind!=='task'||!!it.done;$('#eblk').textContent=it&&!poss(it)?'It is possible again':'This could not be done';
- setupEd();if(it&&it.parent)$('#epar').value=it.parent;
+ setupEd();if(it?.parent||pre.parent)$('#epar').value=it?it.parent:pre.parent;
  ed.showModal();$('#etitle').focus();
 }
 ed.addEventListener('change',e=>{if(e.target.name==='kind'||e.target.name==='per'||e.target.type==='date')setupEd()});
@@ -958,7 +1035,7 @@ function decide(it,k){
  else if(k==='wait'){put({...u,blocks:setLast(it,o)});toast('It will come back at the next check-in.',undo)}
  else{put({...u,blocked:false,closed:true,blocks:setLast(it,o)});
   if(k==='drop')toast('Dropped. It stays in the record.',undo);
-  else{openEd(null,{kind:'task',start:add(ns,1),p:it.person});$('#edh').textContent='First smaller task';$('#ehint').textContent='This replaces “'+it.title+'”. Add more small tasks from the next week’s list.'}}
+  else{openEd(null,{kind:'task',start:add(ns,1),p:it.person,parent:it.parent});$('#edh').textContent='First smaller task';$('#ehint').textContent='This replaces “'+it.title+'”. Add more small tasks from the next week’s list.'}}
 }
 
 /* settings */
@@ -1001,6 +1078,8 @@ document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(!k||!e.tar
 document.addEventListener('change',e=>{
  const cw=e.target.dataset.ch;
  if(cw){const c={sun:cw,target:+e.target.value,updated:Date.now()};chals={...chals,[cw]:c};render();if(db)db.doc('challenges/'+cw).set(c).catch(()=>status('The challenge could not be saved.'));return}
+ const lk=e.target.dataset.lk;
+ if(lk){const it=items.find(i=>i.id===lk);if(it&&e.target.value){put({...it,parent:e.target.value,updated:Date.now()});toast('Linked.',()=>put(it))}return}
  const id=e.target.dataset.done;if(!id)return;
  const it=items.find(i=>i.id===id);if(it)setDone(it,e.target.checked,e.target);
 });
@@ -1014,6 +1093,11 @@ document.addEventListener('click',e=>{
  else if(a==='edit'){const it=items.find(i=>i.id===t.dataset.id);if(it)openEd(it)}
  else if(a==='settings')openSt();
  else if(a==='quote')nextQuote();
+ else if(a==='tf'){tf=t.dataset.f;render()}
+ else if(a==='tog'){tOpen.set(t.dataset.k,t.dataset.v==='1');render();document.querySelector(`[data-act=tog][data-k="${CSS.escape(t.dataset.k)}"]`)?.focus()}
+ else if(a==='post'){const it=items.find(i=>i.id===t.dataset.id);if(it)postpone(it)}
+ else if(a==='autolink')autolink(+t.dataset.p,t.dataset.k);
+ else if(a==='child'){const it=items.find(i=>i.id===t.dataset.id);if(it){const d=endOf(it)<today||it.start>today?it.start:today,sat=add(d,6-dow(d));openEd(null,{kind:it.kind==='aim'?'goal':'task',p:it.person,start:d,end:sat>endOf(it)?endOf(it):sat,parent:it.id})}}
  else if(a==='ms')openMs(miles.find(m=>m.id===t.dataset.id));
  else if(a==='look')setLook(t.dataset.look);
  else if(a==='cant'){const it=items.find(i=>i.id===t.dataset.id);if(it)openBk(it)}
